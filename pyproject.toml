@@ -17,6 +17,9 @@ dev = [
   # The exact pin selects the Home Assistant release (it pins homeassistant itself);
   # move it with the homelab's Home Assistant image.
   "pytest-homeassistant-custom-component==0.13.367",
+  # That release's own version (homeassistant/package_constraints.txt), which pip does
+  # not apply: habluetooth 10 lacks what the plugin patches. Move both pins together.
+  "habluetooth==6.26.11",
   "aioresponses",
   "freezegun",
   "ruff",
