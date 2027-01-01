@@ -78,7 +78,7 @@ Each meter gets:
 - Cumulative consumption since setup or the last reset, and a reset button.
 - Matching production sensors and a reset button, disabled by default.
 - For electricity, cost totals for today, yesterday, month to date and the previous month, priced with the same tariff as the cost statistics. The `hours_without_price` attribute counts hours whose spot price is not cached yet. Matching compensation sensors are disabled by default.
-- A latest-interval timestamp and a data-fresh binary sensor (on when the newest cached interval is less than 30 hours old).
+- A latest-interval timestamp and a data-fresh binary sensor (on when the newest cached interval is less than 30 hours old). An hour Estfeed lists without a value has not arrived and counts for neither.
 
 Periods follow Home Assistant's time zone. Find entity IDs under **Settings → Devices & services → Estfeed**; names vary with the installation, meter and language.
 

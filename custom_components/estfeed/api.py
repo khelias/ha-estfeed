@@ -7,7 +7,7 @@ import json
 import logging
 import time
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Self
@@ -103,6 +103,24 @@ def interval_value(interval: AccountingInterval, kind: Kind) -> float | None:
     if interval.production_kwh is not None:
         return interval.production_kwh
     return interval.production_m3
+
+
+def latest_with_value(intervals: Iterable[AccountingInterval], kind: Kind) -> datetime | None:
+    """Start of the newest interval whose value has arrived.
+
+    Estfeed lists an hour that is still being settled without a value.
+    """
+    return max(
+        (i.period_start for i in intervals if interval_value(i, kind) is not None), default=None
+    )
+
+
+def latest_of_meter(
+    cache: Mapping[tuple[str, Kind], Iterable[AccountingInterval]], eic: str
+) -> datetime | None:
+    """``latest_with_value`` over all kinds of one meter."""
+    newest = (latest_with_value(bucket, kind) for (e, kind), bucket in cache.items() if e == eic)
+    return max((t for t in newest if t is not None), default=None)
 
 
 @dataclass(frozen=True, slots=True)

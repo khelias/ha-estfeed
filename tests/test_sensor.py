@@ -26,7 +26,7 @@ from custom_components.estfeed.sensor import (
 TALLINN = ZoneInfo("Europe/Tallinn")
 
 
-def _ival(period_start: datetime, kwh: float) -> AccountingInterval:
+def _ival(period_start: datetime, kwh: float | None) -> AccountingInterval:
     return AccountingInterval(
         period_start=period_start,
         consumption_kwh=kwh,
@@ -234,6 +234,25 @@ def test_latest_interval_sensor_returns_max_period_start():
 
     sensor = LatestIntervalSensor(coordinator=coordinator, meter=_meter())
     assert sensor.native_value == datetime(2026, 4, 28, 2, tzinfo=UTC)
+
+
+def test_an_hour_without_a_value_is_not_the_latest_interval():
+    coordinator = MagicMock()
+    coordinator.hass.config.time_zone = "Europe/Tallinn"
+    valued = datetime(2026, 4, 28, 2, tzinfo=UTC)
+    coordinator.cache = {
+        ("38ZEE-00720089-N", Kind.CONSUMPTION): [
+            _ival(valued, 1.0),
+            _ival(valued + timedelta(hours=1), None),
+        ]
+    }
+    coordinator.slug = "home"
+
+    assert LatestIntervalSensor(coordinator=coordinator, meter=_meter()).native_value == valued
+    lagging = LaggingSensor(
+        coordinator, _meter(), Kind.CONSUMPTION, LaggingPeriod.TODAY, multi_meter=False
+    )
+    assert lagging.extra_state_attributes["as_of"] == valued.isoformat()
 
 
 def _cost_coordinator(result):

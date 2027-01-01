@@ -28,6 +28,7 @@ from .api import (
     EstfeedError,
     MeteringPoint,
     interval_value,
+    latest_with_value,
 )
 from .const import (
     CONF_BACKFILL_MONTHS,
@@ -355,7 +356,9 @@ class EstfeedCoordinator(DataUpdateCoordinator[None]):
         fees = float(in_force.get(CONF_MONTHLY_FEES_EUR) or 0)
 
         bucket: Iterable[AccountingInterval] = self.cache.get((eic, Kind.CONSUMPTION)) or ()
-        latest = max((i.period_start for i in bucket if i.period_start >= ms_utc), default=None)
+        latest = latest_with_value(
+            (i for i in bucket if i.period_start >= ms_utc), Kind.CONSUMPTION
+        )
         settled_until = (
             latest.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
             if latest is not None

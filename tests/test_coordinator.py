@@ -42,7 +42,7 @@ def _make_meter(eic: str = "38ZEE-00720089-N") -> MeteringPoint:
     )
 
 
-def _hourly(start: datetime, hours: int, kwh: float = 0.5) -> list[AccountingInterval]:
+def _hourly(start: datetime, hours: int, kwh: float | None = 0.5) -> list[AccountingInterval]:
     return [
         AccountingInterval(
             period_start=start + timedelta(hours=h),
@@ -1972,6 +1972,23 @@ async def test_bill_forecast_extrapolates_month_including_fees(hass):
     assert energy_only > 0
     assert result["forecast"] == pytest.approx(energy_only / 48 * 745 + 12.39, abs=0.01)
     assert result["monthly_fees"] == 12.39
+
+
+async def test_bill_forecast_leaves_out_hours_without_a_value(hass):
+    await hass.config.async_set_time_zone("Europe/Tallinn")
+    coord = EstfeedCoordinator(
+        hass=hass, client=MagicMock(), slug="home", options={**_FIXED_TARIFF}
+    )
+    eic = "38ZEE-00720089-N"
+    month_start = datetime(2026, 9, 30, 21, tzinfo=UTC)  # 2026-10-01 00:00 Tallinn
+    bucket = coord.cache[(eic, Kind.CONSUMPTION)]
+    bucket.extend(_hourly(month_start, 48, kwh=1.0))
+    coord.attach_nps_client(EleringNpsClient(MagicMock()))
+    now = datetime(2026, 10, 3, 9, tzinfo=UTC)
+    settled = coord.bill_forecast(eic, now)
+
+    bucket.extend(_hourly(month_start + timedelta(hours=48), 12, kwh=None))
+    assert coord.bill_forecast(eic, now) == settled
 
 
 async def test_monthly_fee_is_added_to_consumption_cost_only(hass):

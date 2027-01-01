@@ -24,10 +24,10 @@ def _meter() -> MeteringPoint:
     )
 
 
-def _ival(t: datetime) -> AccountingInterval:
+def _ival(t: datetime, kwh: float | None = 1.0) -> AccountingInterval:
     return AccountingInterval(
         period_start=t,
-        consumption_kwh=1.0,
+        consumption_kwh=kwh,
         production_kwh=None,
         consumption_m3=None,
         production_m3=None,
@@ -66,3 +66,23 @@ def test_data_fresh_unknown_when_cache_empty():
     coordinator.slug = "home"
     sensor = DataFreshBinarySensor(coordinator=coordinator, meter=_meter())
     assert sensor.is_on is None
+
+
+def _fresh(*intervals: AccountingInterval) -> bool | None:
+    coordinator = MagicMock()
+    coordinator.cache = {("38ZEE-00720089-N", Kind.CONSUMPTION): list(intervals)}
+    coordinator.slug = "home"
+    return DataFreshBinarySensor(coordinator=coordinator, meter=_meter()).is_on
+
+
+@freeze_time("2026-04-29T12:00:00Z")
+def test_data_stale_when_the_recent_hours_have_no_value():
+    old = _ival(datetime(2026, 4, 28, 0, tzinfo=UTC))
+    assert _fresh(old, _ival(datetime(2026, 4, 29, 11, tzinfo=UTC), None)) is False
+    # a measured zero has arrived
+    assert _fresh(old, _ival(datetime(2026, 4, 29, 11, tzinfo=UTC), 0.0)) is True
+
+
+@freeze_time("2026-04-29T12:00:00Z")
+def test_data_fresh_unknown_while_no_hour_has_a_value():
+    assert _fresh(_ival(datetime(2026, 4, 29, 11, tzinfo=UTC), None)) is None

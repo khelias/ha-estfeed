@@ -19,7 +19,13 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import AccountingInterval, MeteringPoint, interval_value
+from .api import (
+    AccountingInterval,
+    MeteringPoint,
+    interval_value,
+    latest_of_meter,
+    latest_with_value,
+)
 from .const import ATTRIBUTION, DOMAIN, CommodityType, Kind
 from .coordinator import EstfeedCoordinator
 from .statistics import eic_suffix
@@ -143,7 +149,7 @@ class LaggingSensor(_EstfeedEntity, SensorEntity):
         tz = ZoneInfo(self.coordinator.hass.config.time_zone or "UTC")
         now = datetime.now(tz=UTC)
         start, end = window_for_period(self._period, now=now, tz=tz)
-        as_of = max((i.period_start for i in self._bucket), default=None)
+        as_of = latest_with_value(self._bucket, self._kind)
         return {
             "meter_eic": self._meter.eic,
             "commodity_type": self._meter.commodity_type.value,
@@ -319,7 +325,7 @@ class CumulativeSinceResetSensor(_EstfeedEntity, SensorEntity):
 
 
 class LatestIntervalSensor(_EstfeedEntity, SensorEntity):
-    """Diagnostic: timestamp of the newest cached interval."""
+    """Diagnostic: timestamp of the newest cached interval with a value."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -332,13 +338,7 @@ class LatestIntervalSensor(_EstfeedEntity, SensorEntity):
 
     @property
     def native_value(self) -> datetime | None:
-        all_intervals = [
-            ival
-            for (eic, _kind), bucket in self.coordinator.cache.items()
-            if eic == self._meter.eic
-            for ival in bucket
-        ]
-        return max((i.period_start for i in all_intervals), default=None)
+        return latest_of_meter(self.coordinator.cache, self._meter.eic)
 
 
 async def async_setup_entry(

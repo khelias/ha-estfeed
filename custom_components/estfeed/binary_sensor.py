@@ -12,14 +12,14 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import MeteringPoint
+from .api import MeteringPoint, latest_of_meter
 from .const import ATTRIBUTION, DATA_FRESH_THRESHOLD, DOMAIN
 from .coordinator import EstfeedCoordinator
 from .statistics import eic_suffix
 
 
 class DataFreshBinarySensor(CoordinatorEntity[EstfeedCoordinator], BinarySensorEntity):
-    """ON if the newest cached interval is within DATA_FRESH_THRESHOLD."""
+    """ON if the newest cached interval with a value is within DATA_FRESH_THRESHOLD."""
 
     _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
@@ -43,13 +43,8 @@ class DataFreshBinarySensor(CoordinatorEntity[EstfeedCoordinator], BinarySensorE
 
     @property
     def is_on(self) -> bool | None:
-        all_intervals = [
-            ival
-            for (eic, _kind), bucket in self.coordinator.cache.items()
-            if eic == self._meter.eic
-            for ival in bucket
-        ]
-        newest = max((i.period_start for i in all_intervals), default=None)
+        newest = latest_of_meter(self.coordinator.cache, self._meter.eic)
+        # Until the cache has warmed up after a restart it may hold only hours without a value.
         if newest is None:
             return None
         return (datetime.now(tz=UTC) - newest) <= DATA_FRESH_THRESHOLD
